@@ -57,9 +57,20 @@ function sync(){
 }
 let current,idea=''
 const ideaInput=$('#idea')
+const plotButtons={'Film':$('#deeper'),'TV series':$('#tvPlots')}
+let sceneOffsets={}, visibleScenes=24
+function plotControls(f,busy=''){
+ for(const [kind,button] of Object.entries(plotButtons)){
+  button.hidden=Boolean((f.type&&f.type!==kind)||sceneOffsets[kind]==null)
+  button.disabled=!!busy
+  button.textContent=busy===kind?'Checking plots…':'Search '+(sceneOffsets[kind]?'more ':'')+(kind==='Film'?'film':'TV')+' plots'
+ }
+}
 function excerpt(x){
  if(!x.quote||!Number.isInteger(x.revision))return ''
- return `<div class="excerpt">“…${esc(x.quote)}…” <a target="_blank" rel="noopener" href="https://en.wikipedia.org/w/index.php?oldid=${x.revision}">Wikipedia ↗</a></div>`
+ const lang=x.lang.map(id=>languages[id]).filter(Boolean).join(', ')
+ const origin=x.country.map(id=>countries[id]).filter(Boolean).join(', ')
+ return `<div class="excerpt"><span class="origin">${esc([lang,origin].filter(Boolean).join(' · ')||'Origin unavailable')}</span>“…${esc(x.quote)}…” <a target="_blank" rel="noopener" href="https://en.wikipedia.org/w/index.php?oldid=${x.revision}">Wikipedia ↗</a></div>`
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-save]')
@@ -92,7 +103,7 @@ $('#about').onclick=()=>show(`<h2>Sources &amp; limits</h2>
 <p>Language means original language, and country means country of origin. Multiple values can apply. Only selected languages, countries and genre tags are supported. Dates may vary by release. No streaming availability is tracked.</p>
 <p>Mood is a rough genre match, not a content rating. ${Object.entries(moods).map(([m,g])=>m+' includes '+g.join(', ')+'.').join(' ')}</p>
 <p>Spotlights are editorial. If live search fails, discovery uses 48 selected Wikidata titles with edited tags and dates. Watchlists stay in this browser.</p>
-<p>Idea searches send simplified English keywords to Wikipedia. Simple rules pick one phrase and recognize some synonyms. This is not semantic AI. Up to 20 articles are checked for plot mentions. Matches can be incidental or contain spoilers. Excerpts are shortened and cleaned from linked revisions by Wikipedia contributors under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+<p>Idea search uses English keywords and synonyms. Beach and mountain searches start with an indexed selection. Live search checks up to 36 English Wikipedia articles per page. Film and TV searches have separate pages. All starts with available indexed matches and a live film search. Use Search TV plots to include more series. Articles can cover productions in any language. Wikidata determines origin and original language. Missing metadata can exclude titles. Matches can be incidental or contain spoilers. Excerpts are shortened and cleaned from linked revisions by Wikipedia contributors under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
 <p>Posters via <a href="https://images.metahub.space/">MetaHub</a>. Backdrops via TMDB and MetaHub. Artwork belongs to its respective owners and may be unavailable. This site is independent and is not endorsed by TMDB.</p>`)
 function filters(){
  return {type,idea,q:input.value.trim(),...Object.fromEntries(Array.from(document.querySelectorAll('select'),s=>[s.id,s.value]))}
@@ -139,7 +150,7 @@ ideaInput.oninput=()=>{if(!ideaInput.value&&idea){idea='';refresh()}}
 $('#random').onclick=()=>{if(items.length)detail(items[Math.floor(Math.random()*items.length)])}
 function draw(){
  grid.replaceChildren()
- for(const x of items){
+ for(const x of idea?items.slice(0,visibleScenes):items){
   const article=document.createElement('article')
   article.innerHTML=`<button class="card"><span class="poster"><strong aria-hidden="true">${esc(x.title)}</strong><img alt="" loading="lazy" referrerpolicy="no-referrer" src="https://images.metahub.space/poster/medium/${esc(x.imdb)}/img"><span class="badge">${icon(x.type==='Film'?'film':'tv',13)}${x.type==='Film'?'Film':'TV'}</span></span><b>${esc(x.title)}</b><small>${esc([x.year,x.genres[0]||x.lang.map(k=>languages[k]).find(Boolean)||x.type].filter(Boolean).join(' · '))}</small></button><button class="save" data-save="${esc(x.id)}" data-title="${esc(x.title)}"></button>`
   article.querySelector('img').onerror=e=>e.target.remove()
@@ -147,9 +158,9 @@ function draw(){
   if(x.quote)article.insertAdjacentHTML('beforeend',excerpt(x))
   grid.append(article)
  }
- more.hidden=!next.some(n=>n!=null)
+ more.hidden=idea?items.length<=visibleScenes:!next.some(n=>n!=null)
  more.disabled=false
- more.textContent='Load more'
+ more.textContent=idea?'Show more matches ('+Math.max(0,items.length-visibleScenes)+' left)':'Load more'
  $('#random').disabled=!items.length
  if(!items.length){
   const empty=watchlist&&!saved.length
@@ -166,6 +177,9 @@ function refresh(delay=0){
  Array.from($('#types').children).forEach((b,i)=>b.setAttribute('aria-pressed',type===types[i]))
  document.querySelectorAll('select').forEach(s=>s.parentElement.classList.toggle('selected',!!s.value))
  items=[];next=[];local=false
+ for(const b of Object.values(plotButtons))b.hidden=true
+ sceneOffsets={'Film':0,'TV series':0}
+ visibleScenes=24
  notice.textContent=''
  if(watchlist){items=saved.filter(x=>matches(x,filters()));draw();return}
  more.hidden=true
@@ -174,8 +188,10 @@ function refresh(delay=0){
  if(idea){
   const phrase=keywords(idea)
   if(!phrase){notice.textContent='Please include a setting or action, such as “train robbery”.';grid.replaceChildren();return}
-  notice.textContent='Checking Wikipedia plots for “'+phrase+'” and verifying metadata on Wikidata…'
-  grid.innerHTML='<div class="skeleton"></div>'.repeat(6)
+  items=indexedScenes(f)
+  notice.textContent='Checking live plots for “'+phrase+'”… '+(items.length?items.length+' indexed matches available. Possible spoilers.':'')
+  if(items.length)draw()
+  else grid.innerHTML='<div class="skeleton"></div>'.repeat(6)
   timer=setTimeout(()=>load(false),delay)
   return
  }
@@ -185,18 +201,23 @@ function refresh(delay=0){
  else grid.innerHTML='<div class="skeleton"></div>'.repeat(6)
  timer=setTimeout(()=>load(false),delay)
 }
-async function load(append){
+async function load(append,sourceType=type||'Film'){
  const token=version,f=filters()
  controller=new AbortController()
  const request=controller
  const timeout=setTimeout(()=>request.abort(),16000)
- if(append){more.disabled=true;more.textContent='Loading…'}
+ if(append&&!f.idea){more.disabled=true;more.textContent='Loading…'}
  try{
   if(f.idea){
-   const found=await sceneSearch(f,request.signal)
+   if(append)plotControls(f,sourceType)
+   const page=await scenePage(f,request.signal,sceneOffsets[sourceType],sourceType)
    if(version!==token)return
-   items=found
-   notice.textContent='Plot mentions of “'+keywords(f.idea)+'” · English keyword match, possible spoilers. Missing filter data excludes titles.'
+   const previous=new Set(items.map(x=>x.id))
+   items=rankedScenes([...items,...page.items],f)
+   const added=items.filter(x=>!previous.has(x.id)).length
+   sceneOffsets[sourceType]=page.next
+   plotControls(f)
+   notice.textContent=items.length+' matches for “'+keywords(f.idea)+'” · '+added+' new from this page. '+(previous.size?'Includes earlier matches. ':'')+'Missing filter data excludes titles. Possible spoilers.'
    draw()
    return
   }
@@ -216,9 +237,16 @@ async function load(append){
  }catch(error){
   if(version!==token)return
   if(f.idea){
-   grid.replaceChildren()
-   notice.innerHTML='Could not verify scene matches. '+(error.message==='429'?'The service is rate-limiting requests. ':'')+'No local plot fallback. <button>Retry</button>'
-   notice.querySelector('button').onclick=()=>refresh()
+   plotControls(f)
+   plotButtons[sourceType].hidden=true
+   if(items.length)draw()
+   else grid.replaceChildren()
+   const issue=error.message==='429'?'Request limit reached. Please wait before retrying.':request.signal.aborted?'Live plot search timed out.':'Live plot search unavailable.'
+   notice.innerHTML=issue+' '+(items.length?'Keeping '+items.length+' previously verified plot matches. Possible spoilers.':'No verified plot matches available locally.')+' <button>Retry</button>'
+   notice.querySelector('button').onclick=()=>{
+    notice.textContent='Checking live plots…'
+    load(true,sourceType)
+   }
    return
   }
   if(!append){local=true;items=catalog.filter(x=>matches(x,f))}
@@ -228,8 +256,17 @@ async function load(append){
   draw()
  }finally{clearTimeout(timeout)}
 }
-more.onclick=()=>load(true)
+for(const [kind,button] of Object.entries(plotButtons))button.onclick=()=>{
+ notice.textContent='Checking live plots…'
+ load(true,kind)
+}
+more.onclick=()=>{
+ if(!idea)return load(true)
+ visibleScenes+=24
+ draw()
+}
 feature()
 refresh()
+
 
 

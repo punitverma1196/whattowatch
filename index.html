@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="style.css">
 <script defer src="catalog.js"></script>
 <script defer src="data.js"></script>
+<script defer src="scenes.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -44,11 +45,12 @@
 <input id="idea" type="search" placeholder="Try “a movie set by the seaside”" maxlength="140" aria-describedby="hint">
 <button type="submit">Find matches <i data-icon="search"></i></button>
 </form>
-<p id="hint">English plot keywords · Use the filters below to narrow matches.</p>
+<p id="hint">Describe a scene in English. Filter by the production’s original language or country below.</p>
 <div id="filters">
 <div id="types" role="group" aria-label="Format"><button aria-pressed="true">All</button><button aria-pressed="false">Films</button><button aria-pressed="false">TV shows</button></div>
 </div>
 <div id="notice" role="status"></div>
+<div class="plot-pages"><button id="deeper" hidden>Search more film plots</button><button id="tvPlots" hidden>Search TV plots</button></div>
 <div id="grid"></div>
 <button id="more" hidden>Load more</button>
 </section>

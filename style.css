@@ -156,3 +156,7 @@ dialog{padding:30px 20px}
 .guide{padding:26px 0;border-top:1px solid var(--border)}
 .guide h2{font-size:20px;letter-spacing:-.4px}
 .guide p{margin-top:10px;color:var(--muted);max-width:85ch;line-height:1.65}
+.origin{display:block;color:#c6b4fa;font-size:13px;line-height:1.45;margin-bottom:6px}
+.plot-pages{display:flex;gap:8px;flex-wrap:wrap}.plot-pages button{margin:0 0 18px;padding:9px 10px;border:1px solid #564574;background:#211c30;border-radius:9px;color:#d7caff;font-size:14px}
+.plot-pages button:hover{background:#34294d}
+

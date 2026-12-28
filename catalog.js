@@ -106,7 +106,7 @@ const catalog = [
       "Comedy",
       "Adventure"
     ],
-    "type": "TV series"
+    "type": "Film"
   },
   {
     "id": "Q13417189",
@@ -855,3 +855,4 @@ const catalog = [
     "type": "TV series"
   }
 ]
+

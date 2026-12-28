@@ -88,7 +88,7 @@ function keywords(value){
  const text=fold(value)
  const concepts=[
   [/\b(beach(es)?|beachfront|seaside|seashore|shoreline|coastal|by the sea|oceanfront)\b/,'beach'],
-  [/\b(mountains?|mountainous|mountaineering|alpine|himalayas?|snowy peaks?|high peaks?)\b/,'mountains'],
+  [/\b(mountains?|mountainous|mountaineering|alpine|himalayas?|snowy peaks?|high peaks?|himalayan|alps)\b/,'mountains'],
   [/\b(train (heist|robbery)|rob(s|bing)? (a |the )?train)\b/,'train robbery'],
   [/\b(bank heist|bank robbery|rob(s|bing)? a bank)\b/,'bank robbery'],
   [/\b(desert(ed)? island|stranded on an island)\b/,'desert island'],
@@ -100,32 +100,75 @@ function keywords(value){
  const stop=new Set('i m d me a an some want would like love feel feeling watching watch show shows tv series movie movies film films recommend recommendations suggest something anything related about with set in on the to please scene scenes of for where is and at can you find looking mood takes place by that features featuring involves there are it tonight see good really'.split(' '))
  return text.split(' ').filter(w=>!stop.has(w)).slice(0,6).join(' ')
 }
+const sceneTerms=Object.assign(Object.create(null),{
+ beach:['beach','seaside','seashore','beachfront','coastal village','seaside town','coastal town','by the sea','seafront'],
+ mountains:['mountains','mountain','Himalayas','mountaineering','mountain village','mountain range','mountainous','Alps']
+})
 function evidence(page,phrase){
  const revision=page.revisions?.[0]
  const source=revision?.slots.main['*']||''
- const plot=source.split(/^==\s*(?:plot(?: summary| synopsis)?|premise|synopsis|story(?:line)?|setting)\s*==\s*$/im)[1]?.split(/^==[^=]/m)[0]
- if(!plot)return
+ // Keep story prose only. Ignore cast, filming locations, image captions and citations.
+ const plot=source.split(/^==\s*(?:plot(?: summary| synopsis)?|premise|synopsis|story(?:line)?|setting|summary)\s*==\s*$/im)[1]?.split(/^==[^=]/m)[0]
+ if(!plot||!Number.isInteger(revision.revid))return
  const words=plot.replace(/<!--[^]*?-->|<ref\b[^>]*?\/>|<ref\b[^>]*>[^]*?<\/ref>|^\s*\[\[(?:File|Image):.*$|\{\{[^]*?\}\}|<[^>]*>/gim,' ')
   .replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g,'$1').replace(/''+|===+/g,'').replace(/&nbsp;/g,' ').replace(/\([^()]*\)/g,' ').trim().split(/\s+/)
- const terms=phrase.split(' ')
  const clean=words.map(fold)
- const hits=[]
+ const alternatives=(sceneTerms[phrase]||[phrase]).map(s=>fold(s).split(' '))
+ let best,mentions=0
  for(let i=0;i<words.length;i++){
-  if(phrase==='beach'&&(/^[A-Z]/.test(words[i])||clean[i+1]==='boys'))continue
-  if(phrase==='mountains'&&clean[i+1]==='climber')continue
-  if(terms.every((t,j)=>clean[i+j]===t||clean[i+j]===t+'s'||clean[i+j]===t+'es'||(t.endsWith('s')&&clean[i+j]===t.slice(0,-1))))hits.push(i)
+  const match=alternatives.find(terms=>terms.every((t,j)=>clean[i+j]===t||clean[i+j]===t+'s'||clean[i+j]===t+'es'||(t.endsWith('s')&&clean[i+j]===t.slice(0,-1))))
+  if(!match)continue
+  if(phrase==='beach'&&clean[i]==='beach'){
+   if(['boys','ball','volleyball','music','chair','towel','wear','buggy'].includes(clean[i+1]))continue
+   if(/^Beach/.test(words[i])&&!['on','at','near','along','to','in','from','of'].includes(clean[i-2]))continue
+  }
+  if(phrase==='mountains'&&['madness','people','bike','biking','dew','lion','goat','gorilla','of','man'].includes(clean[i+1])&&clean[i]==='mountain')continue
+  const quote=words.slice(Math.max(0,i-7),i+match.length+8).join(' ')
+  if(/[{}\[\]|<>]|https?:|\.jpg|\.png|\.webm/i.test(quote))continue
+  mentions++
+  const strength=Number(i<65)+2*Number(/\b(?:lives?|resort|house|village|town|island|vacation|holiday|set in|trip|home|cabin|trek|climb|expedition|camp|cottage)\b/i.test(quote))
+  if(!best||strength>best.strength)best={quote,strength}
  }
- if(!hits.length)return
- const i=hits[0]
- return {quote:words.slice(Math.max(0,i-7),i+terms.length+8).join(' '),revision:revision.revid,score:hits.length}
+ if(best)return {quote:best.quote,revision:revision.revid,score:best.strength+Math.min(mentions,6)}
 }
-async function sceneSearch(f,signal){
+
+// Retrieval hints influence candidate ranking only. Wikidata statements decide eligibility.
+function sceneQuery(f){
  const phrase=keywords(f.idea)
- if(!phrase)return []
- const kind='(film OR "television series")'
- const key=phrase+'|'+kind
+ const terms=(sceneTerms[phrase]||[phrase]).map(s=>'"'+s+'"')
+ const kind=f.type==='TV series'?'"television series"':'film'
+ const place={Q668:'Indian',Q17:'Japanese',Q29:'Spanish',Q142:'French',Q884:'South Korean',Q30:'American',Q145:'British',Q183:'German',Q38:'Italian',Q155:'Brazilian',Q96:'Mexican',Q16:'Canadian',Q408:'Australian'}[f.country]||countries[f.country]
+ const language=languages[f.lang]
+ const hint=['Hindi','Tamil','Telugu','Malayalam','Kannada','Marathi','Bengali'].includes(language)?language+'-language':language
+ const scope=[hint,place].filter(Boolean).map(s=>'"'+s+'"').join(' ')
+ return ['('+terms.join(' OR ')+')',kind,scope,f.type==='TV series'?'':'"plot"'].filter(Boolean).join(' ')
+}
+function rankedScenes(list,f){
+ const byId=new Map()
+ for(const x of list)if(matches(x,f))byId.set(x.id,x)
+ const sorted=[...byId.values()].sort((a,b)=>b.score-a.score)
+ // Interleave similarly relevant results across original languages.
+ const counts=new Map()
+ return sorted.map(x=>{
+  const key=x.lang[0]||'?'
+  const n=counts.get(key)||0
+  counts.set(key,n+1)
+  return {x,rank:x.score-Math.log2(1+n)*1.6}
+ }).sort((a,b)=>b.rank-a.rank).map(v=>v.x)
+}
+function indexedScenes(f){
+ const phrase=keywords(f.idea)
+ const index=typeof sceneIndex==='undefined'?{}:sceneIndex
+ const local=Array.isArray(index[phrase])?index[phrase]:[]
+ const live=[...scenes.values()].filter(p=>p.phrase===phrase).flatMap(p=>p.list)
+ return rankedScenes([...local,...live],f)
+}
+async function scenePage(f,signal,offset=0,sourceType=f.type||'Film'){
+ const phrase=keywords(f.idea)
+ const query=sceneQuery({...f,type:sourceType})
+ const key=JSON.stringify([query,offset])
  if(!scenes.has(key)){
-  const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrsearch:'"'+phrase+'" "plot" '+kind,gsrlimit:20,gsrprop:'',prop:'pageprops|revisions',rvprop:'ids|content',rvslots:'main',ppprop:'wikibase_item'})
+  const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrsearch:query,gsroffset:offset,gsrlimit:36,gsrprop:'',prop:'pageprops|revisions',rvprop:'ids|content',rvslots:'main',ppprop:'wikibase_item'})
   const response=await fetch('https://en.wikipedia.org/w/api.php?'+params,{signal})
   if(!response.ok)throw Error(String(response.status))
   const data=await response.json()
@@ -135,17 +178,19 @@ async function sceneSearch(f,signal){
    const id=page.pageprops?.wikibase_item,proof=evidence(page,phrase)
    if(id&&proof)found.set(id,proof)
   }
-  let list=[]
+  const list=[]
   if(found.size){
-   const {entities}=await api({action:'wbgetentities',ids:[...found.keys()].join('|'),props:'labels|descriptions|claims',languages:'en|mul'},signal)
+   const {entities}=await api({action:'wbgetentities',ids:[...found.keys()].join('|'),props:'labels|descriptions|claims',languages:'en|mul|fr|es|de|ja|ko|hi|zh|it|pt|ru|ar|ta|te|ml'},signal)
    for(const [id,proof] of found){
     const x=entities[id]?.claims&&normalize(entities[id],'')
     if(x)list.push({...x,...proof})
    }
   }
-  if(scenes.size>=15)scenes.delete(scenes.keys().next().value)
-  scenes.set(key,list.sort((a,b)=>b.score-a.score))
+  if(scenes.size>=30)scenes.delete(scenes.keys().next().value)
+  const offsetNext=data.continue?.gsroffset
+  scenes.set(key,{phrase,list,next:Number.isInteger(offsetNext)&&offsetNext>offset?offsetNext:null})
  }
- return scenes.get(key).filter(x=>matches(x,f))
+ const {list,next}=scenes.get(key)
+ return {items:rankedScenes(list,f),next}
 }
 
