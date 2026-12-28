@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c0c12">
+<title>whattowatch – Find Movies and TV Shows by Mood or Scene</title>
+<meta name="description" content="Find movies and TV shows by mood, genre, original language or country. Search by title, describe a scene and save your picks to a personal watchlist.">
+<link rel="canonical" href="https://punitverma1196.github.io/whattowatch/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="whattowatch">
+<meta property="og:url" content="https://punitverma1196.github.io/whattowatch/">
+<meta property="og:title" content="whattowatch – Find Movies and TV Shows by Mood or Scene">
+<meta property="og:description" content="Describe a scene or search by title. Explore films and series by mood, genre, language and country.">
+<meta property="og:image" content="https://punitverma1196.github.io/whattowatch/assets/hero.jpg">
+<meta property="og:image:alt" content="An astronaut on an icy landscape in Interstellar">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="whattowatch – Find Movies and TV Shows by Mood or Scene">
+<meta name="twitter:description" content="Explore films and series by mood, scene, genre, language and country.">
+<meta name="twitter:image" content="https://punitverma1196.github.io/whattowatch/assets/hero.jpg">
+<meta name="twitter:image:alt" content="An astronaut on an icy landscape in Interstellar">
+<link rel="stylesheet" href="style.css">
+<script defer src="catalog.js"></script>
+<script defer src="data.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="logo" href="./index.html" aria-label="whattowatch home"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="#8460fa" d="M2 7Q2 1 8 4L28 15Q33 18 28 21L8 32Q2 35 2 29Z"/><path fill="#c4a9ff" d="M11 7Q11 2 16 5L33 15Q38 18 33 21L16 31Q11 34 11 29Z"/><path fill="#28174c" d="M12 12L23 18L12 24Z"/></svg>whatto<span>watch</span></a>
+<nav><button id="discover" class="active">Discover</button><button id="saved"><i data-icon="bookmark"></i>Watchlist <small id="count"></small></button></nav>
+<form id="search"><i data-icon="search"></i><input type="search" placeholder="Search titles..." aria-label="Search titles" maxlength="90"></form>
+<button class="surprise" id="random"><i data-icon="dice"></i>Surprise me</button>
+</div></header>
+<main>
+<h1 class="sr-only">whattowatch – Movie and TV recommendations by mood and scene</h1>
+<section id="hero" aria-label="Featured picks">
+<div class="wrap feature"><div id="spot"><div class="eyebrow">Spotlight</div><h2>Interstellar</h2><p>As Earth becomes uninhabitable, a team of explorers travels through a wormhole in search of a new home for humanity.</p></div>
+<div class="pager"><div id="dots"></div><button aria-label="Previous pick" id="prev"><i data-icon="left"></i></button><button aria-label="Next pick" id="next"><i data-icon="right"></i></button></div>
+</div></section>
+<section class="wrap browse" id="browse">
+<div class="heading"><h2 id="heading">Discover</h2><button id="clear"><i data-icon="reset"></i>Reset filters</button></div>
+<form id="ideas">
+<label for="idea"><i data-icon="star"></i>Idea or scene</label>
+<input id="idea" type="search" placeholder="Try “a movie set by the seaside”" maxlength="140" aria-describedby="hint">
+<button type="submit">Find matches <i data-icon="search"></i></button>
+</form>
+<p id="hint">English plot keywords · Use the filters below to narrow matches.</p>
+<div id="filters">
+<div id="types" role="group" aria-label="Format"><button aria-pressed="true">All</button><button aria-pressed="false">Films</button><button aria-pressed="false">TV shows</button></div>
+</div>
+<div id="notice" role="status"></div>
+<div id="grid"></div>
+<button id="more" hidden>Load more</button>
+</section>
+<section class="wrap guide">
+<h2>How to find your next film or TV show</h2>
+<p>Start with a title, or describe a setting in English. Try “a movie in the mountains” or “a train robbery”. Each scene match links to the Wikipedia passage behind the suggestion. Plot excerpts may contain spoilers.</p>
+<p>Use mood and genre together to narrow your picks. For example, choose Mind-bending and Sci-Fi for speculative stories. Original language and country of origin are separate filters. They don’t tell you where a title is streaming.</p>
+</section>
+</main>
+<footer class="wrap"><p>Catalogue from <a href="https://www.wikidata.org/">Wikidata</a> (CC0). Coverage is incomplete. Mood is estimated from genres. <button id="about">Sources &amp; limits</button></p></footer>
+<dialog><button id="close" aria-label="Close"><i data-icon="close"></i></button><div id="details"></div></dialog>
+<noscript>Enable JavaScript to discover films and TV shows.</noscript>
+</body></html>
+

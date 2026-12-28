@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /whattowatch/
+Sitemap: https://punitverma1196.github.io/whattowatch/sitemap.xml
